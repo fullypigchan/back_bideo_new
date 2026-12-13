@@ -9,6 +9,12 @@
 | **유형** | 팀 프로젝트 · 백엔드 |
 | **담당** | 관리자(Admin) 도메인 |
 
+## 📊 내 기여
+
+- 관리자(Admin) 도메인 담당 · 병합 PR 3개
+- 대표 PR: [#22 admin update](https://github.com/new-bideo/gb_back/pull/22) · [#44 admin finish](https://github.com/new-bideo/gb_back/pull/44) · [#45 admin](https://github.com/new-bideo/gb_back/pull/45)
+- 전체 목록: [내가 올린 PR](https://github.com/new-bideo/gb_back/pulls?q=is%3Apr+author%3Afullypigchan+is%3Amerged) · [내 커밋](https://github.com/new-bideo/gb_back/commits?author=fullypigchan)
+
 ## 🛠️ Tech Stack
 
 Java 17 · Spring Boot 3.5 · Spring Security(JWT) · OAuth2 · MyBatis · PostgreSQL · Redis · WebSocket · springdoc(OpenAPI)
