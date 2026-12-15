@@ -1,0 +1,34 @@
+# Bideo 데모 서버(AWS EC2 1대, Clausion 데모와 같은 서버)에서 쓰는 구성.
+# HTTPS 는 같은 서버의 Caddy 가 처리하므로, 앱만 Caddy 가 있는 네트워크(clausion_default)에 함께 붙인다.
+# DB 비밀번호와 JWT 서명 키는 서버에만 있는 bideo.conf 에 두고, 실행할 때 --env-file 로 넘긴다.
+services:
+  bideo-pg:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: bideo
+      POSTGRES_USER: bideo
+      POSTGRES_PASSWORD: ${BIDEO_DB_PASSWORD}
+      TZ: Asia/Seoul
+    volumes: [pgdata:/var/lib/postgresql/data]
+  bideo-redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+  bideo-app:
+    image: eclipse-temurin:17-jre
+    restart: unless-stopped
+    env_file: bideo.conf
+    environment:
+      # 서버 메모리가 2GB 라 JVM 메모리를 작게 잡는다.
+      JAVA_TOOL_OPTIONS: "-Xmx320m -XX:MaxMetaspaceSize=180m -XX:+UseSerialGC -Duser.timezone=Asia/Seoul"
+    mem_limit: 600m
+    volumes: ["./bideo.jar:/app/bideo.jar:ro", "./config:/app/config:ro"]
+    command: java -jar /app/bideo.jar --spring.config.location=file:/app/config/
+    depends_on: [bideo-pg, bideo-redis]
+    networks: [default, edge]
+networks:
+  edge:
+    external: true
+    name: clausion_default
+volumes:
+  pgdata:
