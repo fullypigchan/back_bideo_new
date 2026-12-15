@@ -1,0 +1,71 @@
+# master에 push → GitHub에서 jar 빌드 → 데모 서버로 전송 → 앱 컨테이너 재시작
+# 서버는 메모리가 작아(2GB) 빌드하지 않고, 받은 jar 를 실행만 한다.
+# 필요한 레포 시크릿: DEPLOY_HOST(서버 주소), DEPLOY_SSH_KEY(배포 전용 개인키)
+# 실행 설정(application.yaml)과 비밀값(bideo.conf)은 서버에만 있고 이 워크플로는 건드리지 않는다.
+name: deploy
+
+on:
+  push:
+    branches: [master]
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: jar 빌드
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon bootJar -x test -q
+          cp "$(ls build/libs/*.jar | grep -v plain | head -1)" /tmp/bideo.jar
+          ls -lh /tmp/bideo.jar
+
+      - name: SSH 준비
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: jar 전송
+        run: scp -q -i ~/.ssh/deploy /tmp/bideo.jar "ubuntu@$DEPLOY_HOST:bideo/bideo.jar.new"
+
+      - name: 서버 재시작·확인
+        run: |
+          ssh -i ~/.ssh/deploy "ubuntu@$DEPLOY_HOST" 'bash -s' <<'EOF'
+          set -e
+          cd ~/bideo
+          C="docker compose --env-file bideo.conf"
+          cp bideo.jar bideo.jar.prev            # 되돌릴 수 있게 직전 파일을 남긴다
+          cat bideo.jar.new > bideo.jar          # 컨테이너에 연결된 파일이라 같은 파일에 덮어쓴다
+          rm -f bideo.jar.new
+          SINCE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          $C restart bideo-app < /dev/null
+          # 기동 확인: Spring 이 뜰 때까지 최대 3분 대기
+          for i in $(seq 1 36); do
+            if $C logs --since "$SINCE" bideo-app < /dev/null 2>&1 | grep -q "Started BideoApplication"; then echo "app OK"; exit 0; fi
+            sleep 5
+          done
+          $C logs --tail=80 bideo-app < /dev/null
+          exit 1
+          EOF
+
+      - name: 바깥에서 접속 확인
+        run: curl -fsS -o /dev/null --retry 6 --retry-delay 5 --retry-all-errors "https://bideo.${DEPLOY_HOST//./-}.sslip.io/"
