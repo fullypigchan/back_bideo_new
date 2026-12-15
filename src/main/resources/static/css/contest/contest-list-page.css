@@ -740,3 +740,54 @@ button {
     opacity: 0.5;
     cursor: not-allowed;
 }
+
+/* ===== 페이지네이션 ===== */
+.Contest-Pagination {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    padding: 24px 0 32px;
+    flex-wrap: wrap;
+}
+
+.Contest-Pagination:empty {
+    display: none;
+}
+
+.Contest-Pagination-Btn {
+    min-width: 36px;
+    height: 36px;
+    padding: 0 10px;
+    border: 1px solid var(--color-border);
+    background-color: transparent;
+    color: var(--color-text);
+    font-size: 14px;
+    font-weight: 500;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.Contest-Pagination-Btn:hover:not(:disabled):not(.Contest-Pagination-Btn--active) {
+    background-color: var(--color-bg-muted);
+}
+
+.Contest-Pagination-Btn--active {
+    background-color: var(--color-primary);
+    color: #ffffff;
+    border-color: var(--color-primary);
+    cursor: default;
+}
+
+.Contest-Pagination-Btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.Contest-Pagination-Ellipsis {
+    min-width: 28px;
+    text-align: center;
+    color: var(--color-text-sub);
+    user-select: none;
+}

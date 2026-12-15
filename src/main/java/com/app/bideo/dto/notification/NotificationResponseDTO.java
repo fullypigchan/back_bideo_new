@@ -18,6 +18,8 @@ public class NotificationResponseDTO {
     private Long targetId;
     private Long messageRoomId;
     private String message;
+    private String paymentStatus;
+    private String targetImage;
     private Boolean isRead;
     private LocalDateTime createdDatetime;
 }

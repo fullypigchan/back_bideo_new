@@ -7,10 +7,8 @@
     <link rel="stylesheet" href="/css/common/util.css" th:href="@{/css/common/util.css}">
     <link rel="stylesheet" href="/css/common/common.css" th:href="@{/css/common/common.css}">
     <link rel="stylesheet" href="/css/work/pay.css" th:href="@{/css/work/pay.css}">
-    <link rel="icon" href="/images/BIDEO_LOGO/BIDEO_favicon.png">
+    <link rel="icon" href="/images/favicon.png">
     <link rel="stylesheet" href="/css/common/font.css">
-    <link rel="stylesheet" href="/css/common/global.css">
-    <link rel="stylesheet" href="/css/font.css">
     <script src="https://js.bootpay.co.kr/bootpay-5.0.2.min.js"></script>
 </head>
 <body>
@@ -38,7 +36,7 @@
 
     <section class="pay-product">
         <div class="pay-product__thumb">
-            <img id="productImage" src="/images/BIDEO_LOGO/BIDEO.png" alt="작품 이미지">
+            <img id="productImage" src="/images/logo.png" alt="작품 이미지">
         </div>
         <div class="pay-product__body">
             <p class="pay-product__creator" id="creatorName">작가명</p>
@@ -76,16 +74,16 @@
             <button class="pay-method__option" id="method-card" type="button" onclick="selectPayMethod('card')">
                 <span class="pay-method__radio" aria-hidden="true"></span>
                 <span class="pay-method__copy">
-                    <span class="pay-method__name">카드결제</span>
-                    <span class="pay-method__desc">신용카드 / 체크카드로 바로 결제</span>
+                    <span class="pay-method__name">결제</span>
+                    <span class="pay-method__desc">일반 결제창으로 카드결제를 진행</span>
                 </span>
                 <span class="pay-method__chip">추천</span>
             </button>
             <button class="pay-method__option selected" id="method-bootpay" type="button" onclick="selectPayMethod('bootpay')">
                 <span class="pay-method__radio" aria-hidden="true"></span>
                 <span class="pay-method__copy">
-                    <span class="pay-method__name">부트페이</span>
-                    <span class="pay-method__desc">부트페이 결제창으로 카드결제를 진행</span>
+                    <span class="pay-method__name">간편카드결제</span>
+                    <span class="pay-method__desc">등록한 카드로 빠르게 결제를 진행</span>
                 </span>
                 <span class="pay-method__chip pay-method__chip--muted">간편</span>
             </button>

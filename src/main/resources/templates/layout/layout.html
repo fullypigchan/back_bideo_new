@@ -7,12 +7,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title th:text="${pageTitle}">BIDEO - 영상 크리에이터를 위한 프리미엄 마켓플레이스</title>
     <link rel="icon" href="/images/favicon.png" />
+    <meta name="bd-current-user-id" th:if="${currentUserId != null}" th:content="${currentUserId}" />
     <link rel="stylesheet" href="/css/common/font.css" />
+    <link rel="stylesheet" href="/css/common/theme.css" />
+    <script src="/js/layout/theme.js"></script>
     <link rel="stylesheet" href="/css/layout/shell.css" />
     <link rel="stylesheet" href="/css/layout/search.css" />
     <link rel="stylesheet" href="/css/layout/voice-search.css" />
     <link rel="stylesheet" href="/css/layout/chat.css" />
     <link rel="stylesheet" href="/css/layout/layout.css">
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/stompjs/lib/stomp.min.js"></script>
+    <script defer src="/js/layout/shell.js"></script>
+    <script defer src="/js/layout/search.js"></script>
+    <script defer src="/js/layout/voice-search.js"></script>
+    <script defer src="/js/layout/chat.js"></script>
+    <script defer src="/js/layout/notification.js"></script>
   </th:block>
 </head>
 
@@ -75,7 +85,7 @@
           <span class="bd-shell__notification-badge" data-bd-notification-badge style="display:none"></span>
         </button>
         <button class="bd-shell__icon-button" type="button" aria-label="계정 메뉴" data-bd-shell-account-toggle aria-expanded="false">
-          <img class="bd-shell__avatar" th:src="${currentUserProfileImage != null ? currentUserProfileImage : '/images/default-profile.svg'}" src="/images/default-profile.svg" alt="계정" />
+          <img class="bd-shell__avatar" th:src="${currentUserProfileImage != null ? currentUserProfileImage : '/images/default-profile.svg'}" src="/images/default-profile.svg" alt="계정" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='/images/default-profile.svg';" />
         </button>
       </div>
     </header>
@@ -122,13 +132,21 @@
       <section class="bd-shell__guide-section" th:if="${followingArtists != null and !followingArtists.isEmpty()}">
         <h2 class="bd-shell__section-title">팔로우 한 아티스트</h2>
         <ul class="bd-shell__guide-list">
-          <li class="bd-shell__guide-item" th:each="artist : ${followingArtists}">
+          <li class="bd-shell__guide-item" th:each="artist, iter : ${followingArtists}" th:if="${iter.index &lt; 5}">
             <a class="bd-shell__guide-link" th:href="@{'/profile/' + ${artist.nickname}}" th:title="${artist.nickname}">
               <img class="bd-shell__guide-avatar"
                    th:src="${artist.profileImage != null ? artist.profileImage : '/images/default-profile.svg'}"
-                   alt="" />
+                   alt="" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='/images/default-profile.svg';" />
               <span class="bd-shell__guide-copy" th:text="${artist.nickname}"></span>
               <span class="bd-shell__guide-meta" th:if="${artist.creatorVerified}"><span class="bd-shell__guide-badge"></span></span>
+            </a>
+          </li>
+          <li class="bd-shell__guide-item">
+            <a class="bd-shell__guide-link" th:href="@{/profile(openFollowManage=1)}" title="팔로우 관리">
+              <svg class="bd-shell__guide-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41Z" fill="currentColor" />
+              </svg>
+              <span class="bd-shell__guide-copy">더 보기</span>
             </a>
           </li>
         </ul>
@@ -145,8 +163,8 @@
                   fill="currentColor" />
           </svg><span class="bd-shell__guide-copy">내 페이지</span></a></li>
           <li class="bd-shell__guide-item"><a class="bd-shell__guide-link"
-                  th:classappend="${activeItemKey == 'bookmark'} ? ' is-active'"
-                  href="/profile" title="찜한 작품"><svg
+                  th:classappend="${activeItemKey == 'bookmark' or activeItemKey == 'downloads' or activeItemKey == 'wish'} ? ' is-active'"
+                  href="/wish" title="찜한 작품"><svg
                   class="bd-shell__guide-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path
                     d="M12 21.35 10.55 20C5.4 15.36 2 12.28 2 8.5A4.5 4.5 0 0 1 6.5 4A5.22 5.22 0 0 1 12 7.09A5.22 5.22 0 0 1 17.5 4A4.5 4.5 0 0 1 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35Z"
@@ -159,7 +177,9 @@
         <h2 class="bd-shell__section-title">인기 태그</h2>
         <ul class="bd-shell__guide-list">
           <li class="bd-shell__guide-item" th:each="tag : ${popularTags}">
-            <a class="bd-shell__guide-link" th:href="@{'/?tag=' + ${tag.tagName}}" th:title="'#' + ${tag.tagName}">
+            <a class="bd-shell__guide-link"
+               th:classappend="${selectedTag != null and selectedTag == tag.tagName} ? ' is-active' : ''"
+               th:href="@{/main(tag=${tag.tagName})}" th:title="'#' + ${tag.tagName}">
               <svg class="bd-shell__guide-icon" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M5.41 21 1.71 17.29a1 1 0 0 1 0-1.41L13.29 4.29a1 1 0 0 1 1.41 0L18.41 8a1 1 0 0 1 0 1.41L6.83 21H5.41ZM20 7l2-2-3-3-2 2 3 3ZM2 20h4v2H2v-2Z" fill="currentColor" />
               </svg>
@@ -454,11 +474,12 @@
                     style="background-color: transparent;">
                 <img draggable="false" class="style-scope yt-img-shadow" alt="" height="40" width="40"
                      th:src="${currentUserProfileImage != null ? currentUserProfileImage : '/images/default-profile.svg'}"
-                     src="/images/default-profile.svg">
+                     src="/images/default-profile.svg"
+                     referrerpolicy="no-referrer"
+                     onerror="this.onerror=null;this.src='/images/default-profile.svg';">
               </span>
             <div class="style-scope ytd-active-account-header-renderer">
               <span id="account-name" class="style-scope ytd-active-account-header-renderer" ellipsis-truncate-styling="" th:text="${currentUserNickname}"></span>
-              <span id="channel-handle" class="style-scope ytd-active-account-header-renderer" ellipsis-truncate-styling="" style="text-align: left;" th:text="${currentUserNickname != null ? '@' + currentUserNickname : ''}"></span>
               <span id="manage-account" class="style-scope ytd-active-account-header-renderer complex-string" ellipsis-truncate-styling="">
                   <a class="yt-simple-endpoint style-scope yt-formatted-string" href="/profile">내 프로필 보기</a>
                 </span>
@@ -481,17 +502,7 @@
                   </div>
                 </a>
               </div><div class="style-scope yt-multi-page-menu-section-renderer" hide-secondary-string="" compact-link-style="">
-                <a class="yt-simple-endpoint style-scope ytd-compact-link-renderer" role="link" tabindex="-1" href="/profile">
-                  <div role="none" class="style-scope ytd-compact-link-renderer" style-target="host" tabindex="0">
-                    <div class="style-scope ytd-compact-link-renderer"><span class="style-scope ytd-compact-link-renderer">
-                          <span class="yt-icon-shape style-scope yt-icon"><div style="width:100%;height:100%;display:block;fill:currentcolor"><svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 0 24 24" width="24" focusable="false" aria-hidden="true" style="pointer-events:none;display:inherit;width:100%;height:100%">
-                            <path d="M4 6H2v14a2 2 0 002 2h14v-2H4V6zm16-4H8a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2V4a2 2 0 00-2-2zm0 14H8V4h12v12zM10 9h8v2h-8V9zm0 3h4v2h-4v-2zm0-6h8v2h-8V6z"></path>
-                          </svg></div></span></span></div>
-                    <div class="style-scope ytd-compact-link-renderer"><span class="style-scope ytd-compact-link-renderer">내 컬렉션</span></div>
-                  </div>
-                </a>
-              </div><div class="style-scope yt-multi-page-menu-section-renderer" hide-secondary-string="" compact-link-style="">
-                <a class="yt-simple-endpoint style-scope ytd-compact-link-renderer" role="link" tabindex="-1" href="/profile">
+                <a class="yt-simple-endpoint style-scope ytd-compact-link-renderer" role="link" tabindex="-1" href="/wish">
                   <div role="none" class="style-scope ytd-compact-link-renderer" style-target="host" tabindex="0">
                     <div class="style-scope ytd-compact-link-renderer"><span class="style-scope ytd-compact-link-renderer">
                           <span class="yt-icon-shape style-scope yt-icon"><div style="width:100%;height:100%;display:block;fill:currentcolor"><svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 0 24 24" width="24" focusable="false" aria-hidden="true" style="pointer-events:none;display:inherit;width:100%;height:100%">
@@ -515,7 +526,7 @@
                   </div>
                 </a>
               </div><div class="style-scope yt-multi-page-menu-section-renderer" hide-secondary-string="" compact-link-style="">
-                <a class="yt-simple-endpoint style-scope ytd-compact-link-renderer" role="link" tabindex="-1" href="/contest/list">
+                <a class="yt-simple-endpoint style-scope ytd-compact-link-renderer" role="link" tabindex="-1" href="/contest/list?scope=joined">
                   <div role="none" class="style-scope ytd-compact-link-renderer" style-target="host" tabindex="0">
                     <div class="style-scope ytd-compact-link-renderer"><span class="style-scope ytd-compact-link-renderer">
                           <span class="yt-icon-shape style-scope yt-icon"><div style="width:100%;height:100%;display:block;fill:currentcolor"><svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 0 24 24" width="24" focusable="false" aria-hidden="true" style="pointer-events:none;display:inherit;width:100%;height:100%">
@@ -530,17 +541,17 @@
             <section class="style-scope ytd-multi-page-menu-renderer">
               <div id="items" class="style-scope yt-multi-page-menu-section-renderer">
                 <!-- 디자인 테마 -->
-                <div class="style-scope yt-multi-page-menu-section-renderer" role="link" tabindex="0">
-                  <div class="content-icon style-scope ytd-toggle-theme-compact-link-renderer">
-                      <span class="style-scope ytd-toggle-theme-compact-link-renderer">
-                        <span class="yt-icon-shape style-scope yt-icon"><div style="width:100%;height:100%;display:block;fill:currentcolor"><svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 0 24 24" width="24" focusable="false" aria-hidden="true" style="pointer-events:none;display:inherit;width:100%;height:100%">
+                <div class="style-scope yt-multi-page-menu-section-renderer" role="link" tabindex="0" data-bd-theme-trigger style="cursor:pointer">
+                  <div class="content-icon style-scope ytd-toggle-theme-compact-link-renderer" style="width:24px;height:24px;flex:0 0 24px">
+                      <span class="style-scope ytd-toggle-theme-compact-link-renderer" style="display:inline-flex;width:24px;height:24px">
+                        <span class="yt-icon-shape style-scope yt-icon" style="width:24px;height:24px;display:inline-flex"><div style="width:24px;height:24px;display:block;fill:currentcolor"><svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 0 24 24" width="24" focusable="false" aria-hidden="true" style="pointer-events:none;display:inherit;width:24px;height:24px">
                           <path d="M21.861 14.006a8 8 0 01-10.87-10.87c.452-.816-.101-1.976-1-1.721C5.379 2.724 2 6.965 2 11.998c0 6.075 4.925 11 11 11 5.032 0 9.275-3.38 10.584-7.992.255-.9-.905-1.451-1.723-1Zm-1.137 2.616A9 9 0 118.376 4.275 10 10 0 008 6.998c0 5.522 4.477 10 10 10 .943 0 1.857-.131 2.724-.376Z"></path>
                         </svg></div></span>
                       </span>
                   </div>
-                  <div id="label" class="style-scope ytd-toggle-theme-compact-link-renderer">디자인: 기기 테마</div>
-                  <span class="style-scope ytd-toggle-theme-compact-link-renderer">
-                      <span class="yt-icon-shape style-scope yt-icon"><div style="width:100%;height:100%;display:block;fill:currentcolor"><svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 0 24 24" width="24" focusable="false" aria-hidden="true" style="pointer-events:none;display:inherit;width:100%;height:100%">
+                  <div id="label" class="style-scope ytd-toggle-theme-compact-link-renderer" data-bd-theme-label>디자인: 기기 테마</div>
+                  <span class="style-scope ytd-toggle-theme-compact-link-renderer" style="display:inline-flex;width:24px;height:24px;margin-left:auto">
+                      <span class="yt-icon-shape style-scope yt-icon" style="width:24px;height:24px;display:inline-flex"><div style="width:24px;height:24px;display:block;fill:currentcolor"><svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 0 24 24" width="24" focusable="false" aria-hidden="true" style="pointer-events:none;display:inherit;width:24px;height:24px">
                         <path d="M8.793 5.293a1 1 0 000 1.414L14.086 12l-5.293 5.293a1 1 0 101.414 1.414L16.914 12l-6.707-6.707a1 1 0 00-1.414 0Z"></path>
                       </svg></div></span>
                     </span>
@@ -576,14 +587,17 @@
         <div id="header" class="style-scope ytd-multi-page-menu-renderer">
           <div class="bd-shell__notification-header">
             <h2 class="bd-shell__notification-title">알림</h2>
-            <button type="button" class="bd-shell__notification-toggle" id="notificationToggle" aria-label="알림 설정" title="알림 켜기/끄기" data-bd-notification-toggle-btn>
-              <svg class="notification-icon-on" xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 0 24 24" width="24" focusable="false" aria-hidden="true">
-                <path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/>
-              </svg>
-              <svg class="notification-icon-off" xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 0 24 24" width="24" focusable="false" aria-hidden="true">
-                <path d="M20 18.69L7.84 6.14 5.27 3.49 4 4.76l2.8 2.8v.01c-.52.99-.8 2.16-.8 3.43v5l-2 2v1h13.73l2 2L21 19.72l-1-1.03zM12 22c1.11 0 2-.89 2-2h-4c0 1.11.89 2 2 2zm6-7.32V11c0-3.08-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68c-.15.03-.29.08-.42.12-.1.03-.2.07-.3.11h-.01c-.01 0-.01 0-.02.01-.23.09-.46.2-.68.31 0 0 0 0-.01.01L18 14.68z"/>
-              </svg>
-            </button>
+            <div class="bd-shell__notification-actions">
+              <button type="button" class="bd-shell__notification-toggle" id="notificationToggle" aria-label="알림 설정" title="알림 켜기/끄기" data-bd-notification-toggle-btn>
+                <svg class="notification-icon-on" xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 0 24 24" width="24" focusable="false" aria-hidden="true">
+                  <path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/>
+                </svg>
+                <svg class="notification-icon-off" xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 0 24 24" width="24" focusable="false" aria-hidden="true">
+                  <path d="M20 18.69L7.84 6.14 5.27 3.49 4 4.76l2.8 2.8v.01c-.52.99-.8 2.16-.8 3.43v5l-2 2v1h13.73l2 2L21 19.72l-1-1.03zM12 22c1.11 0 2-.89 2-2h-4c0 1.11.89 2 2 2zm6-7.32V11c0-3.08-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68c-.15.03-.29.08-.42.12-.1.03-.2.07-.3.11h-.01c-.01 0-.01 0-.02.01-.23.09-.46.2-.68.31 0 0 0 0-.01.01L18 14.68z"/>
+                </svg>
+              </button>
+              <button type="button" class="bd-shell__notification-readall" data-bd-notification-readall>전체 읽음</button>
+            </div>
           </div>
         </div>
         <div id="container" class="menu-container style-scope ytd-multi-page-menu-renderer">
@@ -713,11 +727,6 @@
 </th:block>
 
 <th:block th:fragment="ytShellScripts()">
-  <script defer src="/js/layout/shell.js"></script>
-  <script defer src="/js/layout/search.js"></script>
-  <script defer src="/js/layout/voice-search.js"></script>
-  <script defer src="/js/layout/chat.js"></script>
-  <script defer src="/js/layout/notification.js"></script>
 </th:block>
 </body>
 

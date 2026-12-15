@@ -142,9 +142,9 @@ public class GalleryService {
 
     @Transactional(readOnly = true)
     private List<com.app.bideo.dto.work.WorkListResponseDTO> getGalleryWorks(Long galleryId, Long memberId) {
+        // 갤러리는 큐레이션이므로 작성자 외 작품도 포함 — galleryId 필터만 사용
         WorkSearchDTO searchDTO = new WorkSearchDTO();
         searchDTO.setGalleryId(galleryId);
-        searchDTO.setMemberId(memberId);
         searchDTO.setPage(1);
         searchDTO.setSize(50);
         List<com.app.bideo.dto.work.WorkListResponseDTO> works = workDAO.findAll(searchDTO);
@@ -224,11 +224,31 @@ public class GalleryService {
         List<CommentResponseDTO> comments = galleryDAO.findCommentsByGalleryId(id);
         Long memberId = resolveAuthenticatedMemberId();
         comments.forEach(comment -> {
-            comment.setMemberProfileImage(s3FileService.getPresignedUrl(comment.getMemberProfileImage()));
-            comment.setIsLiked(memberId != null && commentService.isLikedByCurrentMember(comment.getId()));
-            comment.setIsOwner(memberId != null && memberId.equals(comment.getMemberId()));
+            applyCommentProfileUrls(comment);
+            applyCommentState(comment, memberId);
         });
         return comments;
+    }
+
+    private void applyCommentProfileUrls(CommentResponseDTO comment) {
+        if (comment == null) {
+            return;
+        }
+        comment.setMemberProfileImage(s3FileService.getPresignedUrl(comment.getMemberProfileImage()));
+        if (comment.getReplies() != null) {
+            comment.getReplies().forEach(this::applyCommentProfileUrls);
+        }
+    }
+
+    private void applyCommentState(CommentResponseDTO comment, Long memberId) {
+        if (comment == null) {
+            return;
+        }
+        comment.setIsLiked(memberId != null && commentService.isLikedByCurrentMember(comment.getId()));
+        comment.setIsOwner(memberId != null && memberId.equals(comment.getMemberId()));
+        if (comment.getReplies() != null) {
+            comment.getReplies().forEach(reply -> applyCommentState(reply, memberId));
+        }
     }
 
     public List<CommentResponseDTO> writeComment(Long galleryId, Long memberId, String content) {
@@ -257,11 +277,12 @@ public class GalleryService {
         );
         galleryDAO.increaseCommentCount(galleryId);
 
+        String galleryCommentSnippet = normalizedContent.length() > 40
+                ? normalizedContent.substring(0, 40) + "..."
+                : normalizedContent;
         notificationService.createNotification(
                 galleryOwnerId, resolvedMemberId, "COMMENT", "GALLERY", galleryId,
-                normalizedContent.length() > 50
-                        ? normalizedContent.substring(0, 50) + "..."
-                        : normalizedContent
+                "'" + galleryDetail.getTitle() + "' 예술관에 댓글을 남겼습니다: " + galleryCommentSnippet
         );
 
         return getComments(galleryId);
@@ -362,7 +383,7 @@ public class GalleryService {
                 .map(this::normalizeTagName)
                 .filter(Objects::nonNull)
                 .distinct()
-                .map(this::findOrCreateTagId)
+                .map(this::requireExistingTagId)
                 .toList();
     }
 
@@ -379,12 +400,8 @@ public class GalleryService {
         return normalized.isBlank() ? null : normalized;
     }
 
-    private Long findOrCreateTagId(String tagName) {
+    private Long requireExistingTagId(String tagName) {
         return galleryDAO.findTagIdByName(tagName)
-                .orElseGet(() -> {
-                    galleryDAO.saveTagName(tagName);
-                    return galleryDAO.findTagIdByName(tagName)
-                            .orElseThrow(() -> new IllegalStateException("tag save failed"));
-                });
+                .orElseThrow(() -> new IllegalArgumentException("등록된 태그만 선택할 수 있습니다: " + tagName));
     }
 }

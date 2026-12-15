@@ -3,7 +3,7 @@
 
 html,
 body {
-  font-family: "Roboto", "Noto Sans KR", sans-serif;
+  font-family: "Roboto", sans-serif;
 }
 
 button,
@@ -11,4 +11,16 @@ input,
 select,
 textarea {
   font-family: inherit;
+}
+body{
+  -ms-overflow-style: none;
+}
+
+::-webkit-scrollbar,
+*::-webkit-scrollbar{
+  display: none;
+}
+
+*{
+  -ms-overflow-style: none;
 }
